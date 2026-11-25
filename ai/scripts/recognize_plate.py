@@ -15,8 +15,7 @@ MODEL_PATH = ROOT / "ai" / "models" / "license_plate.pt"
 IMAGE_DIR = ROOT / "data" / "raw"
 OUTPUT_DIR = ROOT / "data" / "results"
 
-# Chỉ xử lý 5 ảnh đầu tiên để kiểm thử
-TEST_LIMIT = 5
+TEST_LIMIT = 945
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

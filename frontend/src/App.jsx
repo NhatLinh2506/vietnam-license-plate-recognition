@@ -1,26 +1,46 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import History from "./History";
+import Vehicles from "./Vehicles";
 import "./App.css";
 
 const API_URL = "http://127.0.0.1:8000/api/recognize";
 
 function App() {
+  const [page, setPage] = useState("recognize");
+
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    return () => {
+      if (preview) {
+        URL.revokeObjectURL(preview);
+      }
+    };
+  }, [preview]);
+
+  // Chọn ảnh
   function handleFileChange(event) {
-    const selectedFile = event.target.files[0];
+    const selectedFile = event.target.files?.[0];
+
     if (!selectedFile) return;
 
     if (!["image/jpeg", "image/png"].includes(selectedFile.type)) {
+      setFile(null);
+      setPreview("");
+      setResult(null);
       setError("Chỉ hỗ trợ ảnh JPG hoặc PNG");
       return;
     }
 
     if (selectedFile.size > 10 * 1024 * 1024) {
-      setError("Ảnh không được vượt quá 10 MB");
+      setFile(null);
+      setPreview("");
+      setResult(null);
+      setError("Ảnh không được vượt quá 10MB");
       return;
     }
 
@@ -30,6 +50,7 @@ function App() {
     setError("");
   }
 
+  // Gửi ảnh đến Backend
   async function handleRecognize() {
     if (!file) {
       setError("Vui lòng chọn ảnh trước");
@@ -40,10 +61,10 @@ function App() {
     setError("");
     setResult(null);
 
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
+    const formData = new FormData();
+    formData.append("file", file);
 
+    try {
       const response = await fetch(API_URL, {
         method: "POST",
         body: formData,
@@ -52,7 +73,9 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.detail || "Nhận diện thất bại");
+        throw new Error(
+          typeof data.detail === "string" ? data.detail : "Nhận diện thất bại",
+        );
       }
 
       setResult(data);
@@ -67,68 +90,111 @@ function App() {
     <div className="app">
       <header className="header">
         <h1>Hệ thống nhận diện biển số xe AI</h1>
-        <p>YOLO + EasyOCR + FastAPI + React</p>
+        <p>YOLO + EasyOCR + FastAPI + React + MySQL</p>
       </header>
 
-      <main className="container">
-        <section className="card">
-          <h2>Nhận diện biển số xe</h2>
-          <p>Tải hình ảnh phương tiện lên để AI phân tích.</p>
+      <nav className="nav-tabs">
+        <button
+          className={page === "recognize" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("recognize")}
+        >
+          Nhận diện biển số
+        </button>
 
-          <label className="upload-box">
-            <span>📷 Chọn hình ảnh phương tiện</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              onChange={handleFileChange}
-            />
-          </label>
+        <button
+          className={page === "history" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("history")}
+        >
+          Lịch sử nhận diện
+        </button>
+        <button
+          className={page === "vehicles" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("vehicles")}
+        >
+          Quản lý phương tiện
+        </button>
+      </nav>
 
-          {preview && (
-            <div className="image-section">
-              <h3>Ảnh đầu vào</h3>
-              <img src={preview} alt="Ảnh phương tiện" />
-            </div>
-          )}
-
-          <button
-            className="recognize-btn"
-            onClick={handleRecognize}
-            disabled={loading || !file}
-          >
-            {loading ? "Đang nhận diện..." : "Nhận diện biển số"}
-          </button>
-
-          {error && <p className="error">{error}</p>}
-        </section>
-
-        {result && (
+      {page === "history" ? (
+        <History />
+      ) : page === "vehicles" ? (
+        <Vehicles />
+      ) : (
+        <main className="container">
           <section className="card">
-            <h2>Kết quả nhận diện</h2>
+            <h2>Nhận diện biển số xe</h2>
+            <p>Tải hình ảnh phương tiện để AI phân tích.</p>
 
-            <p>
-              Số biển số phát hiện: <strong>{result.total_plates}</strong>
-            </p>
+            <label className="upload-box">
+              <span>📷 Chọn hình ảnh phương tiện</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                onChange={handleFileChange}
+              />
+            </label>
 
-            {result.plates.map((plate, index) => (
-              <div className="plate-card" key={index}>
-                <h3>Biển số {index + 1}</h3>
-                <div className="plate-number">
-                  {plate.plate_number || "Chưa đọc được"}
-                </div>
-                <p>Độ tin cậy YOLO: {(plate.confidence * 100).toFixed(1)}%</p>
-              </div>
-            ))}
-
-            {result.result_image && (
+            {preview && (
               <div className="image-section">
-                <h3>Ảnh đã xử lý</h3>
-                <img src={result.result_image} alt="Ảnh nhận diện biển số" />
+                <h3>Ảnh đầu vào</h3>
+                <img src={preview} alt="Ảnh phương tiện" />
               </div>
             )}
+
+            <button
+              className="recognize-btn"
+              onClick={handleRecognize}
+              disabled={loading || !file}
+            >
+              {loading ? "Đang nhận diện..." : "Nhận diện biển số"}
+            </button>
+
+            {error && <p className="error">{error}</p>}
           </section>
-        )}
-      </main>
+
+          {result && (
+            <section className="card">
+              <h2>Kết quả nhận diện</h2>
+
+              <p>
+                Số biển số phát hiện: <strong>{result.total_plates}</strong>
+              </p>
+
+              {result.total_plates === 0 && (
+                <p>Không phát hiện được biển số.</p>
+              )}
+
+              {result.plates.map((plate, index) => (
+                <div className="plate-card" key={index}>
+                  <h3>Biển số {index + 1}</h3>
+
+                  <div className="plate-number">
+                    {plate.plate_number || "Chưa đọc được"}
+                  </div>
+
+                  <p>Độ tin cậy YOLO: {(plate.confidence * 100).toFixed(1)}%</p>
+                  <p>
+                    Trạng thái:{" "}
+                    <strong>
+                      {plate.registered
+                        ? "Đã đăng ký"
+                        : "Chưa đăng ký hoặc cần kiểm tra"}
+                    </strong>
+                  </p>
+                </div>
+              ))}
+
+              {result.result_image && (
+                <div className="image-section">
+                  <h3>Ảnh sau nhận diện</h3>
+
+                  <img src={result.result_image} alt="Kết quả nhận diện" />
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+      )}
     </div>
   );
 }

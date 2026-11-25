@@ -1,0 +1,146 @@
+.vehicles-page {
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+.vehicles-card {
+  background: white;
+  border-radius: 14px;
+  padding: 26px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+}
+
+.vehicles-card h2 {
+  margin-top: 0;
+  color: #152f56;
+}
+
+.vehicles-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #eff6ff;
+  border-radius: 10px;
+  margin-top: 20px;
+}
+
+.vehicles-stat strong {
+  font-size: 30px;
+  color: #2563eb;
+}
+
+.vehicle-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.vehicle-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.vehicle-form input,
+.vehicle-form select,
+.vehicles-search input {
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  width: 100%;
+}
+
+.vehicle-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vehicle-actions button,
+.vehicles-search button,
+.vehicle-row-actions button {
+  background: #2563eb;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 16px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.vehicle-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.vehicles-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+.vehicles-search input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.vehicles-page .secondary-button {
+  background: #64748b;
+}
+
+.vehicle-row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.vehicle-row-actions .delete-button {
+  background: #dc2626;
+}
+
+.vehicle-table-wrap {
+  overflow-x: auto;
+}
+
+.vehicle-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+}
+
+.vehicle-table th,
+.vehicle-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 14px;
+  text-align: left;
+}
+
+.vehicle-table th {
+  background: #eff6ff;
+}
+
+.vehicle-success {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.vehicle-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .vehicle-form {
+    grid-template-columns: 1fr;
+  }
+
+  .vehicles-card {
+    padding: 18px;
+  }
+}

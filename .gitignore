@@ -20,7 +20,7 @@ data/raw/
 data/processed/
 data/results/
 ai/datasets/
-
+data/uploads/
 # React
 node_modules/
 dist/
