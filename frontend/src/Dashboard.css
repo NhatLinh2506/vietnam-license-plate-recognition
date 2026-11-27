@@ -1,0 +1,196 @@
+.dashboard-page {
+  max-width: 1200px;
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+.dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dashboard-heading h2 {
+  color: #152f56;
+  margin: 0 0 8px;
+}
+
+.dashboard-heading p,
+.dashboard-subtitle {
+  color: #64748b;
+}
+
+.dashboard-refresh {
+  border: none;
+  background: #2563eb;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-refresh:hover {
+  background: #1d4ed8;
+}
+
+/* THẺ THỐNG KÊ */
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.dashboard-stat-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+}
+
+.dashboard-stat-card span {
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dashboard-stat-card strong {
+  color: #1e40af;
+  font-size: 32px;
+}
+
+.dashboard-stat-card small {
+  color: #64748b;
+  line-height: 1.5;
+}
+
+/* KHU VỰC THỐNG KÊ */
+
+.dashboard-panel {
+  background: white;
+  border-radius: 14px;
+  padding: 26px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+}
+
+.dashboard-panel h3 {
+  margin: 0 0 12px;
+  color: #152f56;
+}
+
+.dashboard-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+/* BIỂU ĐỒ CỘT */
+
+.dashboard-chart-scroll {
+  overflow-x: auto;
+}
+
+.dashboard-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  height: 270px;
+  min-width: 520px;
+  padding: 20px 10px 5px;
+}
+
+.dashboard-bar-item {
+  flex: 1;
+  min-width: 45px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-bar-count {
+  font-weight: 600;
+  font-size: 13px;
+  color: #334155;
+}
+
+.dashboard-bar-track {
+  height: 190px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.dashboard-bar {
+  width: 65%;
+  max-width: 50px;
+  background: linear-gradient(180deg, #60a5fa, #2563eb);
+  border-radius: 7px 7px 0 0;
+  transition: height 0.25s ease;
+}
+
+.dashboard-bar-date {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* BẢNG NHẬN DIỆN */
+
+.dashboard-table-wrap {
+  overflow-x: auto;
+}
+
+.dashboard-table {
+  width: 100%;
+  min-width: 750px;
+  border-collapse: collapse;
+}
+
+.dashboard-table th,
+.dashboard-table td {
+  padding: 14px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.dashboard-table th {
+  background: #eff6ff;
+  color: #1e3a5f;
+}
+
+.dashboard-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-panel {
+    padding: 18px;
+  }
+
+  .dashboard-heading {
+    align-items: stretch;
+  }
+}

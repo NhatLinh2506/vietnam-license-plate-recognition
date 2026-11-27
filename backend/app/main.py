@@ -1,5 +1,6 @@
 
 import re
+from backend.app.api.dashboard import router as dashboard_router
 from datetime import date, datetime, time
 from fastapi.responses import FileResponse
 from pathlib import Path
@@ -42,6 +43,7 @@ app = FastAPI(
     version="1.1.0",
     description="Hệ thống nhận diện biển số xe bằng AI"
 )
+app.include_router(dashboard_router)
 app.include_router(vehicles_router)
 # Cho phép React kết nối đến Backend
 app.add_middleware(

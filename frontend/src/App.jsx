@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import History from "./History";
 import Vehicles from "./Vehicles";
 import "./App.css";
-
+import Dashboard from "./Dashboard";
 const API_URL = "http://127.0.0.1:8000/api/recognize";
 
 function App() {
-  const [page, setPage] = useState("recognize");
+  const [page, setPage] = useState("dashboard");
 
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
@@ -95,6 +95,12 @@ function App() {
 
       <nav className="nav-tabs">
         <button
+          className={page === "dashboard" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("dashboard")}
+        >
+          Dashboard
+        </button>
+        <button
           className={page === "recognize" ? "nav-tab active" : "nav-tab"}
           onClick={() => setPage("recognize")}
         >
@@ -114,8 +120,9 @@ function App() {
           Quản lý phương tiện
         </button>
       </nav>
-
-      {page === "history" ? (
+      {page === "dashboard" ? (
+        <Dashboard />
+      ) : page === "history" ? (
         <History />
       ) : page === "vehicles" ? (
         <Vehicles />
