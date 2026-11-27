@@ -1,7 +1,7 @@
 
 import re
 from typing import Literal
-
+from backend.app.core.security import require_admin
 from fastapi import (
     APIRouter,
     Depends,
@@ -129,11 +129,14 @@ def get_vehicles(
 # 4. ĐĂNG KÝ PHƯƠNG TIỆN
 # ======================================
 
+# Tạo phương tiện: chỉ Admin
 @router.post(
     "/",
     response_model=VehicleOutput,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)]
 )
+
 def create_vehicle(
     data: VehicleInput,
     db: Session = Depends(get_db)
@@ -164,9 +167,11 @@ def create_vehicle(
 # 5. CẬP NHẬT PHƯƠNG TIỆN
 # ======================================
 
+# Sửa phương tiện: chỉ Admin
 @router.put(
     "/{vehicle_id}",
-    response_model=VehicleOutput
+    response_model=VehicleOutput,
+    dependencies=[Depends(require_admin)]
 )
 def update_vehicle(
     vehicle_id: int,
@@ -203,10 +208,13 @@ def update_vehicle(
 # 6. XÓA PHƯƠNG TIỆN
 # ======================================
 
+# Xóa phương tiện: chỉ Admin
 @router.delete(
     "/{vehicle_id}",
-    status_code=status.HTTP_204_NO_CONTENT
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_admin)]
 )
+
 def delete_vehicle(
     vehicle_id: int,
     db: Session = Depends(get_db)

@@ -46,7 +46,7 @@ function Vehicles() {
           limit: "500",
         });
 
-        const response = await fetch(`${API_URL}/?${params}`, {
+        const response = await apiFetch(`/api/vehicles/?${params.toString()}`, {
           signal: controller.signal,
         });
 

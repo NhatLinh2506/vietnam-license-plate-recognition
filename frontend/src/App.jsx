@@ -6,6 +6,7 @@ import Dashboard from "./Dashboard";
 import Login from "./Login";
 import VideoRecognition from "./VideoRecognition";
 import { apiFetch, getToken, getRole, saveAuth, clearAuth } from "./api";
+import Parking from "./Parking";
 const API_URL = "http://127.0.0.1:8000/api/recognize";
 
 function App() {
@@ -134,6 +135,12 @@ function App() {
       </header>
       <nav className="nav-tabs">
         <button
+          className={page === "parking" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("parking")}
+        >
+          Quản lý bãi xe
+        </button>
+        <button
           className={page === "video" ? "nav-tab active" : "nav-tab"}
           onClick={() => setPage("video")}
         >
@@ -167,6 +174,8 @@ function App() {
       </nav>
       {page === "dashboard" ? (
         <Dashboard />
+      ) : page === "parking" ? (
+        <Parking />
       ) : page === "video" ? (
         <VideoRecognition />
       ) : page === "history" ? (

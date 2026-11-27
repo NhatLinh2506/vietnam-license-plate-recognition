@@ -1,11 +1,14 @@
 
 import re
+from backend.app.api.parking import router as parking_router
+from backend.app.api.auth import router as auth_router
 from backend.app.api.dashboard import router as dashboard_router
 from datetime import date, datetime, time
 from fastapi.responses import FileResponse
 from pathlib import Path
 from uuid import uuid4
 from backend.app.api.vehicles import router as vehicles_router
+from backend.app.api.video import router as video_router
 from fastapi import (
     FastAPI,
     UploadFile,
@@ -14,7 +17,10 @@ from fastapi import (
     HTTPException,
     Query
 )
-
+from backend.app.core.security import (
+    get_current_user,
+    require_admin
+)
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy import select
@@ -43,8 +49,18 @@ app = FastAPI(
     version="1.1.0",
     description="Hệ thống nhận diện biển số xe bằng AI"
 )
-app.include_router(dashboard_router)
-app.include_router(vehicles_router)
+app.include_router(parking_router)
+app.include_router(video_router)
+app.include_router(auth_router)
+app.include_router(
+    vehicles_router,
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    dashboard_router,
+    dependencies=[Depends(get_current_user)]
+)
 # Cho phép React kết nối đến Backend
 app.add_middleware(
     CORSMiddleware,
@@ -89,7 +105,10 @@ def health():
 # 4. API NHẬN DIỆN VÀ LƯU MYSQL
 # ======================================
 
-@app.post("/api/recognize")
+@app.post(
+    "/api/recognize",
+    dependencies=[Depends(get_current_user)]
+)
 def recognize(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
@@ -247,7 +266,10 @@ def recognize(
 # API LẤY LỊCH SỬ NHẬN DIỆN
 # ======================================
 
-@app.get("/api/history")
+@app.get(
+    "/api/history",
+    dependencies=[Depends(get_current_user)]
+)
 def get_history(
     search: str = Query(default="", max_length=30),
     start_date: date | None = None,
@@ -327,7 +349,10 @@ def get_history(
 # API XEM LẠI ẢNH PHƯƠNG TIỆN
 # ======================================
 
-@app.get("/api/history/{history_id}/image")
+@app.get(
+    "/api/history/{history_id}/image",
+    dependencies=[Depends(get_current_user)]
+)
 def get_history_image(
     history_id: int,
     db: Session = Depends(get_db)

@@ -117,3 +117,60 @@ class RecognitionHistory(Base):
         DateTime,
         server_default=func.now()
     )
+
+# ============================================
+# BẢNG QUẢN LÝ LƯỢT XE VÀO/RA
+# ============================================
+
+from datetime import datetime
+from sqlalchemy import String, DateTime, ForeignKey, Boolean, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class ParkingSession(Base):
+    __tablename__ = "parking_sessions"
+
+    id: Mapped[int] = mapped_column(
+        primary_key=True,
+        autoincrement=True
+    )
+
+    plate_number: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        index=True
+    )
+
+    # Chỉ có giá trị khi xe đang ở trong bãi.
+    # UNIQUE ngăn cùng biển số check-in trùng.
+    # Khi xe ra, giá trị được chuyển về NULL.
+    active_plate: Mapped[str | None] = mapped_column(
+        String(20),
+        unique=True,
+        nullable=True
+    )
+
+    vehicle_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "vehicles.id",
+            ondelete="SET NULL"
+        ),
+        nullable=True
+    )
+
+    was_registered: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False
+    )
+
+    check_in_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        nullable=False
+    )
+
+    check_out_at: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True
+    )

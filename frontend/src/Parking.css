@@ -1,0 +1,158 @@
+.parking-page {
+  max-width: 1250px;
+  margin: 30px auto;
+  padding: 0 20px;
+}
+
+.parking-panel {
+  background: white;
+  border-radius: 14px;
+  padding: 26px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+}
+
+.parking-panel h2 {
+  margin-top: 0;
+  color: #152f56;
+}
+
+.parking-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.parking-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.parking-stats div {
+  background: #eff6ff;
+  padding: 20px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.parking-stats span {
+  color: #475569;
+  font-size: 14px;
+}
+
+.parking-stats strong {
+  font-size: 30px;
+  color: #1e40af;
+}
+
+.parking-label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 440px;
+  font-weight: 600;
+}
+
+.parking-label input {
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.parking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.parking-btn {
+  border: none;
+  padding: 11px 16px;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.parking-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.parking-btn.checkin {
+  background: #15803d;
+}
+
+.parking-btn.checkout {
+  background: #dc2626;
+}
+
+.parking-btn.neutral {
+  background: #64748b;
+}
+
+.parking-success {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.parking-error {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.parking-table-wrapper {
+  overflow-x: auto;
+}
+
+.parking-table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+}
+
+.parking-table th,
+.parking-table td {
+  padding: 13px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.parking-table th {
+  background: #eff6ff;
+}
+
+.parking-status {
+  padding: 5px 10px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.parking-status.inside {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.parking-status.outside {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+@media (max-width: 700px) {
+  .parking-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .parking-panel {
+    padding: 18px;
+  }
+}
