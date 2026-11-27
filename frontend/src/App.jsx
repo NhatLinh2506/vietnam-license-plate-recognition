@@ -3,6 +3,9 @@ import History from "./History";
 import Vehicles from "./Vehicles";
 import "./App.css";
 import Dashboard from "./Dashboard";
+import Login from "./Login";
+import VideoRecognition from "./VideoRecognition";
+import { apiFetch, getToken, getRole, saveAuth, clearAuth } from "./api";
 const API_URL = "http://127.0.0.1:8000/api/recognize";
 
 function App() {
@@ -13,6 +16,38 @@ function App() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [token, setToken] = useState(() => getToken());
+  const [role, setRole] = useState(() => getRole());
+
+  useEffect(() => {
+    function handleExpired() {
+      setToken(null);
+      setRole(null);
+    }
+
+    window.addEventListener("auth-expired", handleExpired);
+
+    return () => {
+      window.removeEventListener("auth-expired", handleExpired);
+    };
+  }, []);
+
+  function handleLoginSuccess(data) {
+    saveAuth(data);
+
+    setToken(data.access_token);
+    setRole(data.role);
+
+    setPage("dashboard");
+  }
+
+  function handleLogout() {
+    clearAuth();
+
+    setToken(null);
+    setRole(null);
+  }
 
   useEffect(() => {
     return () => {
@@ -65,7 +100,7 @@ function App() {
     formData.append("file", file);
 
     try {
-      const response = await fetch(API_URL, {
+      const response = await apiFetch("/api/recognize", {
         method: "POST",
         body: formData,
       });
@@ -85,15 +120,25 @@ function App() {
       setLoading(false);
     }
   }
-
+  if (!token) {
+    return <Login onLogin={handleLoginSuccess} />;
+  }
   return (
     <div className="app">
       <header className="header">
         <h1>Hệ thống nhận diện biển số xe AI</h1>
         <p>YOLO + EasyOCR + FastAPI + React + MySQL</p>
+        <button type="button" onClick={handleLogout} className="logout-btn">
+          Đăng xuất ({role === "admin" ? "Admin" : "Nhân viên"})
+        </button>
       </header>
-
       <nav className="nav-tabs">
+        <button
+          className={page === "video" ? "nav-tab active" : "nav-tab"}
+          onClick={() => setPage("video")}
+        >
+          Nhận diện Video
+        </button>
         <button
           className={page === "dashboard" ? "nav-tab active" : "nav-tab"}
           onClick={() => setPage("dashboard")}
@@ -122,10 +167,12 @@ function App() {
       </nav>
       {page === "dashboard" ? (
         <Dashboard />
+      ) : page === "video" ? (
+        <VideoRecognition />
       ) : page === "history" ? (
         <History />
       ) : page === "vehicles" ? (
-        <Vehicles />
+        <Vehicles isAdmin={role === "admin"} />
       ) : (
         <main className="container">
           <section className="card">

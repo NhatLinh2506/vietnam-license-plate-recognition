@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./Vehicles.css";
-
+import { apiFetch } from "./api";
 const API_URL = "http://127.0.0.1:8000/api/vehicles";
 
 const emptyForm = {
@@ -99,10 +99,10 @@ function Vehicles() {
 
     const isEditing = editingId !== null;
 
-    const url = isEditing ? `${API_URL}/${editingId}` : `${API_URL}/`;
+    const url = isEditing ? `/api/vehicles/${editingId}` : "/api/vehicles/";
 
     try {
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: isEditing ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
@@ -138,30 +138,29 @@ function Vehicles() {
     } finally {
       setSaving(false);
     }
+
+    // ====================================
+    // 4. CHỌN PHƯƠNG TIỆN ĐỂ SỬA
+    // ====================================
+
+    function handleEdit(vehicle) {
+      setEditingId(vehicle.id);
+
+      setForm({
+        plate_number: vehicle.plate_number,
+        vehicle_type: vehicle.vehicle_type,
+        owner_name: vehicle.owner_name || "",
+      });
+
+      setMessage("");
+      setError("");
+    }
   }
-
-  // ====================================
-  // 4. CHỌN PHƯƠNG TIỆN ĐỂ SỬA
-  // ====================================
-
-  function handleEdit(vehicle) {
-    setEditingId(vehicle.id);
-
-    setForm({
-      plate_number: vehicle.plate_number,
-      vehicle_type: vehicle.vehicle_type,
-      owner_name: vehicle.owner_name || "",
-    });
-
-    setMessage("");
-    setError("");
-  }
-
   // ====================================
   // 5. XÓA PHƯƠNG TIỆN
   // ====================================
 
-  async function handleDelete(vehicle) {
+  async function Vehicles({ isAdmin = false }) {
     const confirmed = window.confirm(
       `Bạn có chắc muốn xóa xe ${vehicle.plate_number}?`,
     );
@@ -172,7 +171,7 @@ function Vehicles() {
     setMessage("");
 
     try {
-      const response = await fetch(`${API_URL}/${vehicle.id}`, {
+      const response = await apiFetch(`/api/vehicles/${vehicle.id}`, {
         method: "DELETE",
       });
 

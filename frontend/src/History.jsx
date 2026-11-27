@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./History.css";
-
+import { apiFetch } from "./api";
+import ProtectedImage from "./ProtectedImage";
 const API_BASE = "http://127.0.0.1:8000";
 
 const emptyFilters = {
@@ -43,7 +44,7 @@ function History() {
       }
 
       try {
-        const response = await fetch(`${API_BASE}/api/history?${params}`, {
+        const response = await apiFetch(`/api/history?${params}`, {
           signal: controller.signal,
         });
 
@@ -212,22 +213,7 @@ function History() {
                     </td>
 
                     <td>
-                      {record.image_url ? (
-                        <a
-                          href={API_BASE + record.image_url}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <img
-                            className="history-thumb"
-                            src={API_BASE + record.image_url}
-                            alt="Ảnh phương tiện"
-                            loading="lazy"
-                          />
-                        </a>
-                      ) : (
-                        "Không có ảnh"
-                      )}
+                      <ProtectedImage path={record.image_url} />
                     </td>
                   </tr>
                 ))}

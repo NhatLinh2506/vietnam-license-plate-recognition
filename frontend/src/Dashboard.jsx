@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./Dashboard.css";
-
+import { apiFetch } from "./api";
 const API_URL = "http://127.0.0.1:8000/api/dashboard/stats";
 
 function Dashboard() {
@@ -21,7 +21,7 @@ function Dashboard() {
       setError("");
 
       try {
-        const response = await fetch(API_URL, {
+        const response = await apiFetch("/api/dashboard/stats", {
           signal: controller.signal,
         });
 
