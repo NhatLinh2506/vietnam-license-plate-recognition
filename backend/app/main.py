@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 from backend.app.api.vehicles import router as vehicles_router
 from backend.app.api.video import router as video_router
+from backend.app.api.camera import router as camera_router
 from fastapi import (
     FastAPI,
     UploadFile,
@@ -49,6 +50,7 @@ app = FastAPI(
     version="1.1.0",
     description="Hệ thống nhận diện biển số xe bằng AI"
 )
+app.include_router(camera_router)
 app.include_router(parking_router)
 app.include_router(video_router)
 app.include_router(auth_router)
