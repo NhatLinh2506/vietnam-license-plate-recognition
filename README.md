@@ -2,7 +2,7 @@
 
 Đồ án học kỳ doanh nghiệp của **Nguyễn Nhật Linh**, dùng YOLO để định vị biển số và EasyOCR để đọc ký tự. Ứng dụng giúp nhân viên bãi xe theo dõi lượt vào/ra và đối chiếu ảnh nhận diện. Quản trị viên quản lý danh mục xe và tài khoản Staff. Tài liệu hướng dẫn người mới cài trên Windows 10/11 bằng PowerShell và VS Code.
 
-> **Phiên bản dự án.** Hướng dẫn áp dụng cho nhánh `full-project-testing`, được đối chiếu ngày 2026-11-29. Bước 2 tải nhánh chứa frontend, backend, công cụ AI và kiểm thử. Checkpoint và dữ liệu riêng được cấp tách khỏi Git.
+> **Phiên bản dự án.** Hướng dẫn áp dụng cho nhánh chính `main`, được đối chiếu ngày 2026-11-29. Bước 2 tải mã nguồn frontend, backend, công cụ AI và bộ kiểm thử. Checkpoint và dữ liệu riêng được cấp tách khỏi Git.
 
 ## Mục lục
 
@@ -143,12 +143,12 @@ Mở lại Terminal nếu PATH chưa cập nhật. Dùng `npm.cmd` khi PowerShel
 
 ```powershell
 Set-Location $USERPROFILE
-git clone --branch full-project-testing https://github.com/NhatLinh2506/vietnam-license-plate-recognition.git
+git clone https://github.com/NhatLinh2506/vietnam-license-plate-recognition.git
 Set-Location vietnam-license-plate-recognition
 code .
 ```
 
-Lệnh đầu chọn thư mục chứa repo mới. `git clone --branch full-project-testing` tải bản đầy đủ và mở sẵn nhánh này. `Set-Location` vào gốc repo. `code .` mở dự án hiện tại.
+Lệnh đầu chọn thư mục chứa repo mới. `git clone` tải mã nguồn và mở nhánh mặc định `main`. `Set-Location` vào gốc repo. `code .` mở dự án hiện tại.
 
 ```powershell
 git branch --show-current
@@ -158,7 +158,7 @@ Test-Path backend/app/services/parking_service.py
 Test-Path ai/scripts/plate_finetune.py
 ```
 
-Hai lệnh Git cho biết nhánh và commit đang chạy. Ba lệnh sau đều trả `True` trên nhánh `full-project-testing`. Nếu đã clone từ trước và đang ở nhánh khác, mở Terminal tại bản clone, chạy `git fetch origin` rồi `git switch full-project-testing`. Nếu nhánh chưa có ở máy nhưng xuất hiện trên remote, tạo nhánh theo dõi bằng `git switch --track origin/full-project-testing`.
+Hai lệnh Git cho biết nhánh và commit đang chạy. Ba lệnh sau đều trả `True` trên bản `main` hiện tại. Nếu đã clone từ trước, lưu các thay đổi đang làm rồi chạy `git switch main` và `git pull --ff-only origin main` để cập nhật.
 
 ### Bước 3. Tạo và kích hoạt Python venv
 
