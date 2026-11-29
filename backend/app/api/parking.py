@@ -1,6 +1,4 @@
 
-import re
-
 from fastapi import (
     APIRouter,
     Depends,
@@ -17,10 +15,13 @@ from sqlalchemy.orm import Session
 from backend.app.database.connection import get_db
 from backend.app.core.security import get_current_user
 
-from backend.app.models.tables import (
-    Vehicle,
-    ParkingSession
+from backend.app.models.tables import ParkingSession
+from backend.app.services.parking_service import (
+    close_parking_session,
+    open_parking_session,
+    serialize_session,
 )
+from backend.app.services.plate_text import normalize_plate as canonical_plate
 
 
 # ========================================
@@ -44,11 +45,7 @@ class PlateInput(BaseModel):
     @field_validator("plate_number")
     @classmethod
     def normalize_plate(cls, value):
-        plate = re.sub(
-            r"[^A-Z0-9]",
-            "",
-            value.strip().upper()
-        )
+        plate = canonical_plate(value)
 
         if not 5 <= len(plate) <= 12:
             raise ValueError(
@@ -56,32 +53,6 @@ class PlateInput(BaseModel):
             )
 
         return plate
-
-
-# ========================================
-# 3. CHUYỂN BẢN GHI THÀNH JSON
-# ========================================
-
-def serialize_session(session):
-    return {
-        "id": session.id,
-        "plate_number": session.plate_number,
-        "vehicle_id": session.vehicle_id,
-        "registered": session.was_registered,
-        "status": (
-            "IN"
-            if session.active_plate is not None
-            else "OUT"
-        ),
-        "check_in_at": (
-            session.check_in_at.isoformat()
-            if session.check_in_at else None
-        ),
-        "check_out_at": (
-            session.check_out_at.isoformat()
-            if session.check_out_at else None
-        )
-    }
 
 
 # ========================================
@@ -93,25 +64,7 @@ def check_in(
     data: PlateInput,
     db: Session = Depends(get_db)
 ):
-    plate = data.plate_number
-
-    # Kiểm tra phương tiện đăng ký
-    vehicle = db.scalar(
-        select(Vehicle).where(
-            Vehicle.plate_number == plate
-        )
-    )
-
-    session = ParkingSession(
-        plate_number=plate,
-        active_plate=plate,
-        vehicle_id=(
-            vehicle.id if vehicle else None
-        ),
-        was_registered=(vehicle is not None)
-    )
-
-    db.add(session)
+    session = open_parking_session(db, data.plate_number)
 
     try:
         db.commit()
@@ -143,31 +96,7 @@ def check_out(
     data: PlateInput,
     db: Session = Depends(get_db)
 ):
-    plate = data.plate_number
-
-    # Khóa bản ghi trong giao dịch để
-    # tránh hai nhân viên check-out cùng lúc
-    statement = (
-        select(ParkingSession)
-        .where(
-            ParkingSession.active_plate == plate
-        )
-        .with_for_update()
-    )
-
-    session = db.scalar(statement)
-
-    if session is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Không tìm thấy xe đang trong bãi"
-        )
-
-    # Cho phép biển số này check-in lại sau đó
-    session.active_plate = None
-
-    # Dùng thời gian MySQL Server
-    session.check_out_at = func.now()
+    session = close_parking_session(db, data.plate_number)
 
     db.commit()
     db.refresh(session)

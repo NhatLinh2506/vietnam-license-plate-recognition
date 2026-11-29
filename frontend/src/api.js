@@ -38,11 +38,31 @@ export async function apiFetch(path, options = {}) {
   });
 
   // Token hết hạn hoặc không hợp lệ
-  if (response.status === 401) {
+  if (response.status === 401 && !options.signal?.aborted && token && getToken() === token) {
     clearAuth();
 
     window.dispatchEvent(new Event("auth-expired"));
   }
 
   return response;
+}
+
+export async function readJson(response, fallback) {
+  if (response.status === 204) return null;
+
+  const data = await response.json().catch(() => null);
+  if (response.ok && data !== null) return data;
+
+  throw new Error(apiErrorDetail(data?.detail) || fallback);
+}
+
+export function apiErrorDetail(detail) {
+  return Array.isArray(detail)
+    ? detail.map((item) => item.msg?.replace(/^Value error,\s*/, "")).filter(Boolean).join(" · ")
+    : typeof detail === "string" ? detail : "";
+}
+
+export function errorMessage(error, fallback) {
+  if (error instanceof TypeError) return "Không thể kết nối máy chủ. Vui lòng thử lại.";
+  return error?.message || fallback;
 }

@@ -1,266 +1,183 @@
-import { useEffect, useState } from "react";
-import { apiFetch } from "./api";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, History, RefreshCw, SquareParking } from "lucide-react";
+import { apiFetch, errorMessage, readJson } from "./api";
+import { Badge, Dialog, EmptyState, Feedback, IconTile, Loading, PageHeading, Pagination, Panel } from "./components/ui";
+import { formatCount, formatTimestamp } from "./format";
+import { useApiResource, usePagination } from "./useApiResource";
 import "./Parking.css";
 
-function Parking() {
+const metrics = [
+  { key: "vehicles_inside", name: "Xe đang trong bãi", icon: SquareParking, tone: "blue" },
+  { key: "total_sessions", name: "Tổng lượt vào", icon: ArrowDownLeft, tone: "green" },
+  { key: "completed_sessions", name: "Tổng lượt ra", icon: ArrowUpRight, tone: "violet" },
+];
+
+export default function Parking() {
   const [plate, setPlate] = useState("");
-  const [sessions, setSessions] = useState([]);
-  const [summary, setSummary] = useState(null);
-
-  const [reload, setReload] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [processing, setProcessing] = useState(false);
-
-  const [error, setError] = useState("");
+  const [filter, setFilter] = useState("");
+  const [checkout, setCheckout] = useState(null);
+  const [processing, setProcessing] = useState("");
   const [message, setMessage] = useState("");
+  const [actionError, setActionError] = useState("");
 
-  // ==================================
-  // 1. TẢI DỮ LIỆU TỪ MYSQL
-  // ==================================
+  const summary = useApiResource("/api/parking/summary", "Không thể tải thống kê bãi xe.");
+  const sessions = useApiResource("/api/parking/sessions", "Không thể tải lịch sử gửi xe.");
+  const list = usePagination((sessions.data ?? []).filter((session) => !filter || session.status === filter));
 
-  useEffect(() => {
-    const controller = new AbortController();
+  function refresh() {
+    summary.refresh();
+    sessions.refresh();
+  }
 
-    async function loadData() {
-      setLoading(true);
-
-      try {
-        const [summaryResponse, listResponse] = await Promise.all([
-          apiFetch("/api/parking/summary", {
-            signal: controller.signal,
-          }),
-          apiFetch("/api/parking/sessions", {
-            signal: controller.signal,
-          }),
-        ]);
-
-        if (!summaryResponse.ok || !listResponse.ok) {
-          throw new Error("Không thể tải dữ liệu bãi xe");
-        }
-
-        const summaryData = await summaryResponse.json();
-
-        const listData = await listResponse.json();
-
-        if (!controller.signal.aborted) {
-          setSummary(summaryData);
-          setSessions(listData);
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadData();
-
-    return () => controller.abort();
-  }, [reload]);
-
-  // ==================================
-  // 2. CHECK-IN HOẶC CHECK-OUT
-  // ==================================
-
-  async function performAction(action, plateNumber) {
+  async function performAction(action, value) {
     if (processing) return;
+    const plateNumber = value.trim();
+    setMessage("");
+    setActionError("");
 
-    if (!plateNumber.trim()) {
-      setError("Vui lòng nhập biển số xe");
+    if (!plateNumber) {
+      setActionError("Vui lòng nhập biển số xe.");
       return;
     }
 
-    setProcessing(true);
-    setError("");
-    setMessage("");
+    setProcessing(action);
 
     try {
       const response = await apiFetch(`/api/parking/${action}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          plate_number: plateNumber,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plate_number: plateNumber }),
       });
+      const data = await readJson(response, "Không thể ghi nhận phương tiện.");
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        const detail = Array.isArray(data.detail)
-          ? data.detail.map((e) => e.msg).join("; ")
-          : data.detail;
-
-        throw new Error(detail || "Thao tác thất bại");
-      }
-
-      setMessage(data.message);
+      const registeredPlate = data.session?.plate_number ?? plateNumber;
+      setMessage(`Đã ghi nhận xe ${registeredPlate} ${action === "check-in" ? "vào bãi" : "ra bãi"}.`);
       setPlate("");
-      setReload((n) => n + 1);
-    } catch (err) {
-      setError(err.message);
+      setCheckout(null);
+      refresh();
+    } catch (error) {
+      setActionError(errorMessage(error, "Không thể ghi nhận phương tiện."));
     } finally {
-      setProcessing(false);
+      setProcessing("");
     }
   }
 
-  function formatTime(value) {
-    return value ? value.replace("T", " ").slice(0, 19) : "—";
+  function dismissCheckout() {
+    setCheckout(null);
+    setActionError("");
   }
 
-  // ==================================
-  // 3. GIAO DIỆN
-  // ==================================
-
   return (
-    <main className="parking-page">
-      <section className="parking-panel">
-        <div className="parking-heading">
-          <div>
-            <h2>Quản lý xe vào / ra</h2>
-            <p>Kiểm soát phương tiện trong bãi xe.</p>
-          </div>
+    <main className="module-page">
+      <PageHeading
+        title="Quản lý bãi xe"
+        description="Ghi nhận xe vào, xe ra và theo dõi các lượt gửi xe."
+        actions={<button className="ui-button" type="button" onClick={refresh} disabled={summary.loading || sessions.loading}><RefreshCw size={16} aria-hidden="true" /> Làm mới</button>}
+      />
 
-          <button
-            className="parking-btn neutral"
-            onClick={() => setReload((n) => n + 1)}
-          >
-            Làm mới
-          </button>
-        </div>
-
-        <div className="parking-stats">
-          <div>
-            <span>Xe đang trong bãi</span>
-            <strong>{summary?.vehicles_inside ?? 0}</strong>
-          </div>
-
-          <div>
-            <span>Tổng lượt gửi xe</span>
-            <strong>{summary?.total_sessions ?? 0}</strong>
-          </div>
-
-          <div>
-            <span>Lượt đã hoàn tất</span>
-            <strong>{summary?.completed_sessions ?? 0}</strong>
-          </div>
-        </div>
+      <section className="parking-metrics" aria-label="Thống kê gửi xe" aria-busy={summary.loading}>
+        {metrics.map(({ key, name, icon, tone }) => (
+          <article className="ui-panel parking-metric" key={key}>
+            <IconTile icon={icon} tone={tone} />
+            <div><h2>{name}</h2><strong>{formatCount(summary.data?.[key])}</strong></div>
+          </article>
+        ))}
       </section>
+      <Feedback tone="warning">{summary.error}</Feedback>
+      <Feedback tone="success">{message}</Feedback>
 
-      <section className="parking-panel">
-        <h2>Ghi nhận phương tiện</h2>
+      <Panel id="parking-record-title" title="Ghi nhận phương tiện">
+        <form className="module-body" onSubmit={(event) => {
+          event.preventDefault();
+          performAction(event.nativeEvent.submitter?.value || "check-in", plate);
+        }} aria-busy={!!processing && !checkout}>
+          <div className="parking-form-row">
+            <label className="ui-field">
+              Biển số xe
+              <input value={plate} onChange={(event) => {
+                setPlate(event.target.value);
+                setActionError("");
+              }} placeholder="Nhập biển số cần ghi nhận" autoCapitalize="characters" maxLength={30} required disabled={!!processing} />
+            </label>
+            <div className="module-actions">
+              <button className="ui-button ui-button-primary" type="submit" value="check-in" disabled={!!processing}>
+                <ArrowDownLeft size={17} aria-hidden="true" />{processing === "check-in" ? "Đang ghi nhận" : "Ghi nhận xe vào"}
+              </button>
+              <button className="ui-button" type="submit" value="check-out" disabled={!!processing}>
+                <ArrowUpRight size={17} aria-hidden="true" />{processing === "check-out" && !checkout ? "Đang ghi nhận" : "Ghi nhận xe ra"}
+              </button>
+            </div>
+          </div>
+          {!checkout && <Feedback>{actionError}</Feedback>}
+        </form>
+      </Panel>
 
-        <label className="parking-label">
-          Biển số xe
-          <input
-            value={plate}
-            onChange={(event) => setPlate(event.target.value)}
-            placeholder="Ví dụ: 51A-005.30"
-            maxLength={30}
-          />
-        </label>
-
-        <div className="parking-actions">
-          <button
-            className="parking-btn checkin"
-            disabled={processing}
-            onClick={() => performAction("check-in", plate)}
-          >
-            Xe vào (Check-in)
-          </button>
-
-          <button
-            className="parking-btn checkout"
-            disabled={processing}
-            onClick={() => performAction("check-out", plate)}
-          >
-            Xe ra (Check-out)
-          </button>
+      <Panel id="parking-sessions-title" title="Lịch sử xe vào / ra" description="Hiển thị tối đa 100 lượt gửi xe mới nhất.">
+        <div className="ui-filters">
+          <div className="ui-field">
+            <label htmlFor="parking-status-filter">Trạng thái</label>
+            <select id="parking-status-filter" value={filter} onChange={(event) => {
+              setFilter(event.target.value);
+              list.onChange(1);
+            }}>
+              <option value="">Tất cả trạng thái</option>
+              <option value="IN">Trong bãi</option>
+              <option value="OUT">Đã ra</option>
+            </select>
+          </div>
         </div>
-
-        {message && <p className="parking-success">{message}</p>}
-
-        {error && <p className="parking-error">{error}</p>}
-      </section>
-
-      <section className="parking-panel">
-        <h2>Lịch sử xe vào / ra</h2>
-        <p>Hiển thị tối đa 100 lượt gần nhất.</p>
-
-        {loading && <p>Đang tải dữ liệu...</p>}
-
-        <div className="parking-table-wrapper">
-          <table className="parking-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Biển số</th>
-                <th>Đăng ký lúc vào</th>
-                <th>Giờ vào</th>
-                <th>Giờ ra</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {sessions.map((s) => (
-                <tr key={s.id}>
-                  <td>{s.id}</td>
-
-                  <td>
-                    <strong>{s.plate_number}</strong>
-                  </td>
-
-                  <td>{s.registered ? "Đã đăng ký" : "Chưa đăng ký"}</td>
-
-                  <td>{formatTime(s.check_in_at)}</td>
-                  <td>{formatTime(s.check_out_at)}</td>
-
-                  <td>
-                    <span
-                      className={
-                        s.status === "IN"
-                          ? "parking-status inside"
-                          : "parking-status outside"
-                      }
-                    >
-                      {s.status === "IN" ? "Trong bãi" : "Đã ra"}
-                    </span>
-                  </td>
-
-                  <td>
-                    {s.status === "IN" && (
-                      <button
-                        className="parking-btn checkout"
-                        disabled={processing}
-                        onClick={() => {
-                          if (
-                            window.confirm(`Cho xe ${s.plate_number} ra bãi?`)
-                          ) {
-                            performAction("check-out", s.plate_number);
-                          }
-                        }}
-                      >
-                        Cho xe ra
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {sessions.error && <div className="module-body"><Feedback>{sessions.error}</Feedback></div>}
+        <div aria-busy={sessions.loading}>
+          {sessions.loading && !sessions.data ? (
+            <Loading>Đang tải lượt gửi xe</Loading>
+          ) : !sessions.error && !list.total ? (
+            <EmptyState icon={History} title="Chưa có lượt gửi xe phù hợp" />
+          ) : list.total > 0 && (
+            <>
+              <div className="ui-table-wrap">
+                <table className="ui-table ui-table-responsive">
+                  <thead>
+                    <tr><th scope="col">Biển số</th><th scope="col">Đăng ký lúc vào</th><th scope="col">Giờ vào</th><th scope="col">Giờ ra</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr>
+                  </thead>
+                  <tbody>
+                    {list.rows.map((session) => (
+                      <tr key={session.id}>
+                        <td data-label="Biển số"><strong className="ui-mono">{session.plate_number}</strong></td>
+                        <td data-label="Đăng ký lúc vào"><Badge tone={session.registered ? "blue" : "neutral"}>{session.registered ? "Đã đăng ký" : "Chưa đăng ký"}</Badge></td>
+                        <td data-label="Giờ vào"><time dateTime={session.check_in_at ?? undefined}>{formatTimestamp(session.check_in_at)}</time></td>
+                        <td data-label="Giờ ra"><time dateTime={session.check_out_at ?? undefined}>{formatTimestamp(session.check_out_at)}</time></td>
+                        <td data-label="Trạng thái"><Badge tone={session.status === "IN" ? "green" : "neutral"}>{session.status === "IN" ? "Trong bãi" : "Đã ra"}</Badge></td>
+                        <td data-label="Thao tác">
+                          {session.status === "IN" ? (
+                            <button className="ui-button" type="button" disabled={!!processing} onClick={() => {
+                              setActionError("");
+                              setCheckout(session);
+                            }}>Cho xe ra</button>
+                          ) : <span>—</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination {...list} />
+            </>
+          )}
         </div>
+      </Panel>
 
-        {!loading && sessions.length === 0 && <p>Chưa có lượt gửi xe nào.</p>}
-      </section>
+      {checkout && (
+        <Dialog title="Xác nhận xe ra bãi" onDismiss={dismissCheckout} busy={!!processing}>
+          <p>Ghi nhận xe <strong className="ui-mono">{checkout.plate_number}</strong> ra bãi?</p>
+          <Feedback>{actionError}</Feedback>
+          <div className="module-actions">
+            <button className="ui-button" type="button" onClick={dismissCheckout} disabled={!!processing}>Hủy</button>
+            <button className="ui-button ui-button-primary" type="button" disabled={!!processing} onClick={() => performAction("check-out", checkout.plate_number)}>
+              {processing ? "Đang ghi nhận" : "Xác nhận xe ra"}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </main>
   );
 }
-
-export default Parking;

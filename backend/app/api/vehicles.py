@@ -1,11 +1,11 @@
 
-import re
-from typing import Literal
+from typing import Annotated, Literal
 from backend.app.core.security import require_admin
 from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Path,
     Query,
     status
 )
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database.connection import get_db
 from backend.app.models.tables import Vehicle
+from backend.app.services.plate_text import normalize_plate as canonical_plate
 
 
 # ======================================
@@ -32,12 +33,23 @@ router = APIRouter(
     tags=["Vehicles"]
 )
 
+VehicleId = Annotated[int, Path(description="Dùng trường id kiểu số từ GET /api/vehicles/.")]
+VEHICLE_ADMIN_ERRORS = {
+    401: {"description": "Thiếu JWT hoặc JWT hết hạn/không hợp lệ."},
+    403: {"description": "Thao tác yêu cầu tài khoản Admin."},
+    404: {"description": "Không tìm thấy phương tiện theo id."},
+}
+
 
 # ======================================
 # 2. KIỂM TRA DỮ LIỆU ĐẦU VÀO
 # ======================================
 
 class VehicleInput(BaseModel):
+    model_config = ConfigDict(json_schema_extra={
+        "examples": [{"plate_number": "51A-123.45", "vehicle_type": "car", "owner_name": None}],
+    })
+
     plate_number: str = Field(
         min_length=1,
         max_length=30
@@ -58,11 +70,7 @@ class VehicleInput(BaseModel):
     @classmethod
     def normalize_plate(cls, value: str):
         # 51A-005.30 -> 51A00530
-        normalized = re.sub(
-            r"[^A-Z0-9]",
-            "",
-            value.upper()
-        )
+        normalized = canonical_plate(value)
 
         if not 5 <= len(normalized) <= 12:
             raise ValueError(
@@ -102,11 +110,7 @@ def get_vehicles(
     statement = select(Vehicle)
 
     # Cho phép tìm kiếm biển số
-    keyword = re.sub(
-        r"[^A-Z0-9]",
-        "",
-        search.upper()
-    )
+    keyword = canonical_plate(search)
 
     if keyword:
         statement = statement.where(
@@ -171,10 +175,12 @@ def create_vehicle(
 @router.put(
     "/{vehicle_id}",
     response_model=VehicleOutput,
-    dependencies=[Depends(require_admin)]
+    dependencies=[Depends(require_admin)],
+    description="Cần JWT của Admin. Gửi plate_number và vehicle_type trong JSON. owner_name là tùy chọn.",
+    responses={**VEHICLE_ADMIN_ERRORS, 409: {"description": "Biển số đã thuộc phương tiện khác."}},
 )
 def update_vehicle(
-    vehicle_id: int,
+    vehicle_id: VehicleId,
     data: VehicleInput,
     db: Session = Depends(get_db)
 ):
@@ -212,11 +218,13 @@ def update_vehicle(
 @router.delete(
     "/{vehicle_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_admin)]
+    dependencies=[Depends(require_admin)],
+    description="Cần JWT của Admin. Khi xóa thành công, API trả 204 với body rỗng.",
+    responses=VEHICLE_ADMIN_ERRORS,
 )
 
 def delete_vehicle(
-    vehicle_id: int,
+    vehicle_id: VehicleId,
     db: Session = Depends(get_db)
 ):
     vehicle = db.get(Vehicle, vehicle_id)

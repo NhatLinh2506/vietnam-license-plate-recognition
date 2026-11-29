@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import (
     String,
     Float,
+    Boolean,
     DateTime,
     ForeignKey,
     func
@@ -121,11 +122,6 @@ class RecognitionHistory(Base):
 # ============================================
 # BẢNG QUẢN LÝ LƯỢT XE VÀO/RA
 # ============================================
-
-from datetime import datetime
-from sqlalchemy import String, DateTime, ForeignKey, Boolean, func
-from sqlalchemy.orm import Mapped, mapped_column
-
 
 class ParkingSession(Base):
     __tablename__ = "parking_sessions"

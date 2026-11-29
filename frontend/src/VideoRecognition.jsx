@@ -1,207 +1,104 @@
-import { useEffect, useState } from "react";
-import { apiFetch } from "./api";
-import "./VideoRecognition.css";
+import { useRef, useState } from "react";
+import { Clock3, Film, ScanLine } from "lucide-react";
+import MediaUpload from "./components/MediaUpload";
+import { Badge, EmptyState, Feedback, Loading, PageHeading, Panel } from "./components/ui";
+import { displayPlate, formatConfidence, formatCount } from "./format";
+import { useMediaRecognition } from "./useMediaRecognition";
 
-function VideoRecognition() {
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState("");
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+const secondsFormat = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-  // Giải phóng đường dẫn video khi thay đổi
-  useEffect(() => {
-    return () => {
-      if (preview) {
-        URL.revokeObjectURL(preview);
-      }
-    };
-  }, [preview]);
+function validateVideo(file) {
+  if (!file.name.toLowerCase().endsWith(".mp4")) return "Chỉ hỗ trợ video MP4.";
+  if (!file.size) return "Tệp video trống.";
+  return file.size > 100 * 1024 * 1024 ? "Video không được vượt quá 100 MB." : "";
+}
 
-  // =====================================
-  // 1. CHỌN VIDEO
-  // =====================================
+export default function VideoRecognition() {
+  const videoRef = useRef(null);
+  const [playback, setPlayback] = useState(null);
+  const media = useMediaRecognition({
+    path: "/api/video/recognize",
+    validate: validateVideo,
+    fallback: "Không thể nhận diện biển số từ video.",
+  });
+  const { result, loading, preview } = media;
+  const events = result?.events ?? [];
+  const canSeek = playback?.url === preview && playback.status === "ready";
+  const previewError = playback?.url === preview && playback.status === "error";
 
-  function handleFileChange(event) {
-    const selectedFile = event.target.files?.[0];
+  function seek(seconds) {
+    const video = videoRef.current;
+    if (!video || !canSeek) return;
 
-    if (!selectedFile) return;
-
-    setError("");
-    setResult(null);
-    setFile(null);
-    setPreview("");
-
-    if (!selectedFile.name.toLowerCase().endsWith(".mp4")) {
-      setError("Chỉ hỗ trợ video MP4");
-      return;
-    }
-
-    if (selectedFile.size > 100 * 1024 * 1024) {
-      setError("Video không được vượt quá 100 MB");
-      return;
-    }
-
-    setFile(selectedFile);
-    setPreview(URL.createObjectURL(selectedFile));
+    video.currentTime = Number(seconds);
+    video.scrollIntoView({ block: "nearest" });
   }
-
-  // =====================================
-  // 2. GỬI VIDEO ĐẾN FASTAPI
-  // =====================================
-
-  async function handleRecognize() {
-    if (!file) {
-      setError("Vui lòng chọn video");
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    setResult(null);
-
-    try {
-      const formData = new FormData();
-
-      formData.append("file", file);
-
-      const response = await apiFetch("/api/video/recognize", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Không thể xử lý video",
-        );
-      }
-
-      setResult(data);
-    } catch (err) {
-      setError(err.message || "Không thể kết nối Backend");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // =====================================
-  // 3. GIAO DIỆN
-  // =====================================
 
   return (
-    <main className="video-page">
-      <section className="video-card">
-        <h2>Nhận diện biển số từ Video</h2>
-
-        <p>Tải video phương tiện để AI phát hiện và nhận dạng biển số xe.</p>
-
-        <label className="video-upload">
-          <span>🎬 Chọn video MP4</span>
-
-          <input
-            type="file"
-            accept=".mp4,video/mp4"
-            onChange={handleFileChange}
-            disabled={loading}
-          />
-        </label>
-
-        <p className="video-note">Giới hạn: 100 MB, tối đa 60 giây.</p>
-
-        {preview && (
-          <div className="video-preview">
-            <h3>Video đầu vào</h3>
-
-            <video src={preview} controls width="100%" />
-          </div>
-        )}
-
-        <button
-          className="video-recognize-btn"
-          onClick={handleRecognize}
-          disabled={!file || loading}
-        >
-          {loading ? "AI đang xử lý video..." : "Bắt đầu nhận diện"}
-        </button>
-
-        {loading && (
-          <p className="video-note">
-            Đang phân tích các khung hình bằng YOLO và EasyOCR trên CPU.
-          </p>
-        )}
-
-        {error && <p className="video-error">{error}</p>}
-      </section>
-
-      {result && (
-        <section className="video-card">
-          <h2>Kết quả phân tích Video</h2>
-
-          <div className="video-stats">
-            <div>
-              <span>Thời lượng</span>
-              <strong>{Number(result.duration_seconds).toFixed(1)}s</strong>
-            </div>
-
-            <div>
-              <span>Khung hình đã xử lý</span>
-              <strong>{result.sampled_frames}</strong>
-            </div>
-
-            <div>
-              <span>Biển số duy nhất</span>
-              <strong>{result.unique_plates}</strong>
-            </div>
-          </div>
-
-          {result.events.length === 0 && (
-            <p>Không phát hiện được biển số trong các khung hình đã lấy mẫu.</p>
-          )}
-
-          {result.events.map((event, index) => (
-            <div className="video-result" key={index}>
-              <h3>Phương tiện {index + 1}</h3>
-
-              <div className="video-plate">{event.plate_number}</div>
-
-              <p>
-                Thời điểm phát hiện:{" "}
-                <strong>
-                  {Number(event.timestamp_seconds).toFixed(1)} giây
-                </strong>
-              </p>
-
-              <p>
-                Độ tin cậy YOLO:{" "}
-                <strong>{(Number(event.confidence) * 100).toFixed(1)}%</strong>
-              </p>
-
-              <p>
-                Trạng thái:{" "}
-                <strong>
-                  {event.registered
-                    ? "Đã đăng ký"
-                    : "Chưa đăng ký hoặc cần kiểm tra"}
-                </strong>
-              </p>
-
-              {event.result_image && (
-                <img
-                  src={event.result_image}
-                  alt={`Khung hình nhận diện ${index + 1}`}
-                  className="video-result-image"
+    <main className="module-page">
+      <PageHeading title="Nhận diện video" description="Xem biển số được phát hiện và đối chiếu tại thời điểm tương ứng trong video." />
+      <div className="module-split">
+        <MediaUpload media={media} title="Video đầu vào" accept=".mp4,video/mp4" help="MP4 · Tối đa 100 MB và 60 giây" selectLabel="Chọn video" busyLabel="Đang phân tích video">
+          {preview && (
+            <>
+              <figure className="media-preview">
+                <video
+                  ref={videoRef}
+                  src={preview}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label="Video đã chọn"
+                  onLoadedMetadata={() => setPlayback({ url: preview, status: "ready" })}
+                  onError={() => setPlayback({ url: preview, status: "error" })}
                 />
-              )}
-            </div>
-          ))}
-        </section>
-      )}
+              </figure>
+              {previewError && <Feedback tone="warning">Trình duyệt không phát được bản xem trước. Bạn vẫn có thể gửi video để nhận diện.</Feedback>}
+            </>
+          )}
+        </MediaUpload>
+
+        <Panel id="video-results" title="Kết quả phân tích" action={result && <Badge tone="blue">{formatCount(result.unique_plates)} biển số</Badge>}>
+          <div aria-busy={loading}>
+            {loading ? <Loading>Đang phân tích các khung hình đã lấy mẫu</Loading> : !result ? (
+              <EmptyState icon={Film} title="Chưa có kết quả" description="Chọn video và bắt đầu nhận diện để xem các lượt phát hiện." />
+            ) : (
+              <div className="module-body">
+                <div className="media-summary">
+                  <Badge>{secondsFormat.format(result.duration_seconds)} giây</Badge>
+                  <Badge>{formatCount(result.sampled_frames)} khung hình đã xử lý</Badge>
+                </div>
+                {result.failed_frames > 0 && (
+                  <Feedback tone="warning">Không đọc được {formatCount(result.failed_frames)} khung hình đã chọn.</Feedback>
+                )}
+                {events.length === 0 ? (
+                  <EmptyState icon={ScanLine} title="Không phát hiện biển số trong các khung hình đã lấy mẫu" />
+                ) : (
+                  <div className="media-result-list">
+                    {events.map((event) => (
+                      <article className="media-result" key={event.plate_number}>
+                        <header>
+                          <h3 className="ui-mono">{displayPlate(event.plate_number)}</h3>
+                          <Badge tone={event.registered ? "green" : "neutral"}>{event.registered ? "Đã đăng ký" : "Chưa liên kết"}</Badge>
+                        </header>
+                        <div className="media-result-meta">
+                          <span>Độ tin cậy YOLO <strong>{formatConfidence(event.confidence)}</strong></span>
+                        </div>
+                        <div className="module-actions">
+                          <button className="ui-button" type="button" disabled={!canSeek} onClick={() => seek(event.timestamp_seconds)} aria-label={`Đến giây thứ ${secondsFormat.format(event.timestamp_seconds)}`}>
+                            <Clock3 size={16} aria-hidden="true" />{secondsFormat.format(event.timestamp_seconds)} giây
+                          </button>
+                        </div>
+                        {event.result_image && <figure className="media-preview"><img src={event.result_image} alt="Khung hình phát hiện biển số" loading="lazy" /></figure>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </Panel>
+      </div>
     </main>
   );
 }
-
-export default VideoRecognition;

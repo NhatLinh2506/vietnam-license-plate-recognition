@@ -21,6 +21,7 @@ from backend.app.core.security import (
     hash_password,
     verify_password,
     create_access_token,
+    dummy_password_hash,
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
 
@@ -47,13 +48,10 @@ def login(
         )
     )
 
-    if (
-        user is None
-        or not verify_password(
-            form.password,
-            user.password_hash
-        )
-    ):
+    valid_password = verify_password(
+        form.password, user.password_hash if user is not None else dummy_password_hash()
+    )
+    if user is None or not valid_password:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sai tên đăng nhập hoặc mật khẩu",

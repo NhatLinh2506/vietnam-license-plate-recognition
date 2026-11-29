@@ -1,6 +1,5 @@
 
 import math
-import re
 import tempfile
 from pathlib import Path
 
@@ -21,6 +20,8 @@ from backend.app.core.security import get_current_user
 from backend.app.database.connection import get_db
 from backend.app.models.tables import Vehicle
 from backend.app.services.plate_service import recognize_plate
+from backend.app.services.plate_text import normalize_plate
+from backend.app.services.recognition_images import MAX_IMAGE_PIXELS
 
 
 # ======================================
@@ -113,19 +114,19 @@ def recognize_video(
             capture.get(cv2.CAP_PROP_FPS)
         )
 
-        total_frames = int(
-            capture.get(cv2.CAP_PROP_FRAME_COUNT)
-        )
+        frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
 
         if not (
             0 < fps <= 240
-            and total_frames > 0
+            and math.isfinite(frame_count)
+            and frame_count >= 1
         ):
             raise HTTPException(
                 status_code=400,
                 detail="Không đọc được FPS hoặc số khung hình"
             )
 
+        total_frames = int(frame_count)
         duration = total_frames / fps
 
         if duration > MAX_DURATION:
@@ -137,6 +138,11 @@ def recognize_video(
         # ==================================
         # 5. LẤY MẪU KHUNG HÌNH
         # ==================================
+
+        width = capture.get(cv2.CAP_PROP_FRAME_WIDTH)
+        height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT)
+        if width * height > MAX_IMAGE_PIXELS:
+            raise HTTPException(status_code=413, detail="Kích thước khung hình video quá lớn.")
 
         sample_count = min(
             MAX_SAMPLES,
@@ -164,17 +170,16 @@ def recognize_video(
 
         for frame_index in frame_indices:
 
-            capture.set(
-                cv2.CAP_PROP_POS_FRAMES,
-                frame_index
-            )
+            if not capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index):
+                continue
 
             success, frame = capture.read()
 
-            if not success:
+            if not success or frame is None:
                 continue
 
-            processed_frames += 1
+            if frame.shape[0] * frame.shape[1] > MAX_IMAGE_PIXELS:
+                raise HTTPException(status_code=413, detail="Kích thước khung hình video quá lớn.")
 
             # Mã hóa frame thành JPEG
             encoded, buffer = cv2.imencode(
@@ -189,6 +194,7 @@ def recognize_video(
             result = recognize_plate(
                 buffer.tobytes()
             )
+            processed_frames += 1
 
             timestamp = round(
                 frame_index / fps, 2
@@ -196,13 +202,7 @@ def recognize_video(
 
             for plate in result.get("plates", []):
 
-                plate_number = re.sub(
-                    r"[^A-Z0-9]",
-                    "",
-                    (
-                        plate.get("plate_number") or ""
-                    ).upper()
-                )
+                plate_number = normalize_plate(plate.get("plate_number") or "")
 
                 # Bỏ qua OCR không đọc được
                 if not plate_number:
@@ -212,21 +212,10 @@ def recognize_video(
                     plate.get("confidence", 0)
                 )
 
-                # Kiểm tra xe đã đăng ký
-                vehicle_id = db.scalar(
-                    select(Vehicle.id).where(
-                        Vehicle.plate_number ==
-                        plate_number
-                    )
-                )
-
                 event = {
                     "plate_number": plate_number,
                     "confidence": confidence,
                     "timestamp_seconds": timestamp,
-                    "registered": (
-                        vehicle_id is not None
-                    ),
                     "result_image": result.get(
                         "result_image"
                     )
@@ -249,6 +238,17 @@ def recognize_video(
         # 7. TRẢ KẾT QUẢ
         # ==================================
 
+        if processed_frames == 0:
+            raise HTTPException(status_code=400, detail="Không đọc được khung hình nào từ video.")
+
+        registered = set()
+        if events_by_plate:
+            registered = set(db.scalars(
+                select(Vehicle.plate_number).where(Vehicle.plate_number.in_(events_by_plate))
+            ).all())
+        for event in events_by_plate.values():
+            event["registered"] = event["plate_number"] in registered
+
         events = sorted(
             events_by_plate.values(),
             key=lambda item: item[
@@ -260,6 +260,7 @@ def recognize_video(
             "success": True,
             "duration_seconds": round(duration, 2),
             "sampled_frames": processed_frames,
+            "failed_frames": len(frame_indices) - processed_frames,
             "unique_plates": len(events),
             "events": events
         }

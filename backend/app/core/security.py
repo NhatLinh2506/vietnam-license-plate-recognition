@@ -1,12 +1,14 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 
 import jwt
 from jwt.exceptions import InvalidTokenError
 from dotenv import load_dotenv
 from pwdlib import PasswordHash
+from pwdlib.exceptions import HashVerificationError, UnknownHashError
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -52,10 +54,15 @@ def verify_password(
     plain_password: str,
     hashed_password: str
 ) -> bool:
-    return password_hash.verify(
-        plain_password,
-        hashed_password
-    )
+    try:
+        return password_hash.verify(plain_password, hashed_password)
+    except (UnknownHashError, HashVerificationError):
+        return False
+
+
+@lru_cache(maxsize=1)
+def dummy_password_hash():
+    return hash_password(os.urandom(32).hex())
 
 
 # ======================================

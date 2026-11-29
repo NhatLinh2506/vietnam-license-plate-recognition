@@ -1,12 +1,10 @@
 
-import re
+import logging
 from backend.app.api.parking import router as parking_router
 from backend.app.api.auth import router as auth_router
 from backend.app.api.dashboard import router as dashboard_router
 from datetime import date, datetime, time
-from fastapi.responses import FileResponse
-from pathlib import Path
-from uuid import uuid4
+from fastapi.responses import FileResponse, JSONResponse
 from backend.app.api.vehicles import router as vehicles_router
 from backend.app.api.video import router as video_router
 from backend.app.api.camera import router as camera_router
@@ -16,16 +14,16 @@ from fastapi import (
     File,
     Depends,
     HTTPException,
-    Query
+    Query,
+    Request,
 )
-from backend.app.core.security import (
-    get_current_user,
-    require_admin
-)
+from backend.app.core.security import get_current_user
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 # Kết nối MySQL
@@ -39,6 +37,8 @@ from backend.app.models.tables import (
 
 # AI nhận diện biển số
 from backend.app.services.plate_service import recognize_plate
+from backend.app.services.plate_text import normalize_plate
+from backend.app.services.recognition_images import ROOT, UPLOAD_DIR, save_recognition_image, validate_image_upload
 
 
 # ======================================
@@ -77,17 +77,24 @@ app.add_middleware(
 
 
 # ======================================
-# 2. THƯ MỤC LƯU ẢNH
-# ======================================
-
-ROOT = Path(__file__).resolve().parents[2]
-
-UPLOAD_DIR = ROOT / "data" / "uploads"
-
-
-# ======================================
 # 3. API KIỂM TRA SERVER
 # ======================================
+
+@app.exception_handler(OperationalError)
+@app.exception_handler(InterfaceError)
+async def unavailable_database(_request: Request, exc: SQLAlchemyError):
+    logging.getLogger(__name__).warning("Database operation unavailable (%s)", type(exc).__name__)
+    return JSONResponse(status_code=503, content={"detail": "Cơ sở dữ liệu tạm thời không khả dụng."})
+
+
+@app.exception_handler(RequestValidationError)
+async def redact_auth_validation(request: Request, exc: RequestValidationError):
+    if request.url.path.rstrip("/") not in {"/api/auth/login", "/api/auth/users"}:
+        return await request_validation_exception_handler(request, exc)
+
+    details = [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": details})
+
 
 @app.get("/")
 def home():
@@ -148,6 +155,7 @@ def recognize(
     # ==================================
 
     try:
+        validate_image_upload(image_bytes, file.content_type)
         result = recognize_plate(image_bytes)
 
     except ValueError as exc:
@@ -166,30 +174,8 @@ def recognize(
     if not plates:
         return result
 
-    # Tạo thư mục lưu ảnh nếu chưa có
     try:
-        UPLOAD_DIR.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        # Tên file ngẫu nhiên để tránh trùng
-        extension = (
-            ".png"
-            if file.content_type == "image/png"
-            else ".jpg"
-        )
-
-        filename = f"{uuid4().hex}{extension}"
-
-        relative_path = (
-            Path("data") / "uploads" / filename
-        )
-
-        full_path = ROOT / relative_path
-
-        # Lưu ảnh gốc vào máy
-        full_path.write_bytes(image_bytes)
+        relative_path = save_recognition_image(image_bytes, file.content_type, root=ROOT)
 
     except OSError as exc:
         raise HTTPException(
@@ -241,14 +227,12 @@ def recognize(
         # Lưu toàn bộ bản ghi xuống MySQL
         db.commit()
 
-        print("Đã lưu lịch sử vào MySQL!")
-
     except SQLAlchemyError as exc:
 
         db.rollback()
 
         # Xóa ảnh nếu ghi database thất bại
-        full_path.unlink(missing_ok=True)
+        (ROOT / relative_path).unlink(missing_ok=True)
 
         raise HTTPException(
             status_code=500,
@@ -289,11 +273,7 @@ def get_history(
     statement = select(RecognitionHistory)
 
     # Tìm biển số: 51A-005.30 -> 51A00530
-    keyword = re.sub(
-        r"[^A-Z0-9]",
-        "",
-        search.upper()
-    )
+    keyword = normalize_plate(search)
 
     if keyword:
         statement = statement.where(

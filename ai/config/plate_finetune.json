@@ -1,0 +1,38 @@
+{
+  "shared": {
+    "workers": 0,
+    "cache": false,
+    "amp": false,
+    "optimizer": "AdamW",
+    "lr0": 0.001,
+    "seed": 23,
+    "deterministic": true,
+    "degrees": 7.0,
+    "translate": 0.06,
+    "scale": 0.22,
+    "shear": 2.0,
+    "perspective": 0.0002,
+    "hsv_h": 0.01,
+    "hsv_s": 0.20,
+    "hsv_v": 0.25,
+    "fliplr": 0.0,
+    "flipud": 0.0,
+    "mosaic": 0.25,
+    "mixup": 0.0,
+    "plots": false
+  },
+  "gpu_4gb": {
+    "imgsz": 640,
+    "batch": 2,
+    "epochs": 50,
+    "patience": 12,
+    "close_mosaic": 8
+  },
+  "cpu_smoke": {
+    "imgsz": 416,
+    "batch": 2,
+    "epochs": 5,
+    "patience": 3,
+    "close_mosaic": 2
+  }
+}

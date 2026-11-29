@@ -1,229 +1,127 @@
-import { useEffect, useState } from "react";
-import "./History.css";
-import { apiFetch } from "./api";
+import { useState } from "react";
+import { History as HistoryIcon, RefreshCw, Search } from "lucide-react";
+import { Badge, EmptyState, Feedback, Loading, PageHeading, Pagination, Panel } from "./components/ui";
+import { displayPlate, formatConfidence, formatTimestamp } from "./format";
 import ProtectedImage from "./ProtectedImage";
-const API_BASE = "http://127.0.0.1:8000";
+import { useApiResource, usePagination } from "./useApiResource";
+import "./History.css";
 
-const emptyFilters = {
-  search: "",
-  start_date: "",
-  end_date: "",
+const emptyFilters = { search: "", start_date: "", end_date: "" };
+
+const directions = {
+  IN: { label: "Xe vào", tone: "green" },
+  OUT: { label: "Xe ra", tone: "blue" },
+  UNKNOWN: { label: "Chưa xác nhận vào/ra", tone: "neutral" },
 };
 
-function History() {
+export default function History() {
   const [filters, setFilters] = useState(emptyFilters);
   const [applied, setApplied] = useState(emptyFilters);
-  const [records, setRecords] = useState([]);
+  const [validation, setValidation] = useState("");
+  const params = new URLSearchParams({ limit: "100" });
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0);
+  for (const [name, value] of Object.entries(applied)) {
+    if (value) params.set(name, value);
+  }
 
-  // Tải dữ liệu từ MySQL thông qua FastAPI
-  useEffect(() => {
-    const controller = new AbortController();
+  const records = useApiResource(`/api/history?${params}`, "Không thể tải lịch sử nhận diện.");
+  const list = usePagination(records.data ?? []);
 
-    async function loadHistory() {
-      setLoading(true);
-      setError("");
+  function update(event) {
+    const { name, value } = event.target;
+    setFilters((current) => ({ ...current, [name]: value }));
+    setValidation("");
+  }
 
-      const params = new URLSearchParams({
-        limit: "100",
-      });
+  function apply(event) {
+    event.preventDefault();
 
-      if (applied.search.trim()) {
-        params.set("search", applied.search.trim());
-      }
-
-      if (applied.start_date) {
-        params.set("start_date", applied.start_date);
-      }
-
-      if (applied.end_date) {
-        params.set("end_date", applied.end_date);
-      }
-
-      try {
-        const response = await apiFetch(`/api/history?${params}`, {
-          signal: controller.signal,
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            typeof data.detail === "string"
-              ? data.detail
-              : "Không thể tải lịch sử",
-          );
-        }
-
-        setRecords(data);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err.message);
-          setRecords([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
+    if (filters.start_date && filters.end_date && filters.start_date > filters.end_date) {
+      setValidation("Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.");
+      return;
     }
 
-    loadHistory();
-
-    return () => controller.abort();
-  }, [applied, refresh]);
-
-  // Tìm kiếm
-  function handleSearch(event) {
-    event.preventDefault();
-    setApplied({ ...filters });
-  }
-
-  // Xóa bộ lọc
-  function clearFilters() {
-    setFilters({ ...emptyFilters });
-    setApplied({ ...emptyFilters });
-  }
-
-  // Định dạng thời gian
-  function formatDate(value) {
-    if (!value) return "Chưa có";
-
-    return value.replace("T", " ").slice(0, 19);
+    setApplied({ ...filters, search: filters.search.trim() });
+    list.onChange(1);
   }
 
   return (
-    <main className="history-page">
-      <section className="history-card">
-        <h2>Lịch sử nhận diện biển số</h2>
+    <main className="module-page">
+      <PageHeading
+        title="Lịch sử nhận diện"
+        description="Tra cứu kết quả đã lưu và đối chiếu ảnh phương tiện."
+        actions={<button className="ui-button" type="button" disabled={records.loading} onClick={records.refresh}><RefreshCw size={16} aria-hidden="true" /> Làm mới</button>}
+      />
 
-        <p>Tra cứu các phương tiện đã được AI nhận diện và lưu vào MySQL.</p>
-
-        {/* Form tìm kiếm */}
-        <form className="history-filters" onSubmit={handleSearch}>
-          <label className="history-field">
+      <Panel id="recognition-history-title" title="Kết quả nhận diện" description="Hiển thị tối đa 100 kết quả mới nhất theo bộ lọc.">
+        <form className="ui-filters" onSubmit={apply}>
+          <label className="ui-field ui-search-field">
             Biển số xe
-            <input
-              type="text"
-              placeholder="Ví dụ: 51A00530"
-              value={filters.search}
-              onChange={(e) =>
-                setFilters({
-                  ...filters,
-                  search: e.target.value,
-                })
-              }
-            />
+            <input type="search" name="search" value={filters.search} maxLength={30} placeholder="Nhập biển số để tra cứu" onChange={update} />
           </label>
-
-          <label className="history-field">
+          <label className="ui-field">
             Từ ngày
-            <input
-              type="date"
-              value={filters.start_date}
-              onChange={(e) =>
-                setFilters({
-                  ...filters,
-                  start_date: e.target.value,
-                })
-              }
-            />
+            <input type="date" name="start_date" value={filters.start_date} onChange={update} />
           </label>
-
-          <label className="history-field">
+          <label className="ui-field">
             Đến ngày
-            <input
-              type="date"
-              value={filters.end_date}
-              onChange={(e) =>
-                setFilters({
-                  ...filters,
-                  end_date: e.target.value,
-                })
-              }
-            />
+            <input type="date" name="end_date" value={filters.end_date} onChange={update} />
           </label>
-
-          <div className="history-actions">
-            <button type="submit">Tìm kiếm</button>
-
-            <button type="button" onClick={clearFilters}>
-              Xóa lọc
-            </button>
-
-            <button type="button" onClick={() => setRefresh((n) => n + 1)}>
-              Làm mới
-            </button>
+          <div className="module-actions">
+            <button className="ui-button ui-button-primary" type="submit"><Search size={16} aria-hidden="true" /> Tìm kiếm</button>
+            {Object.values(filters).some(Boolean) || Object.values(applied).some(Boolean) ? (
+              <button className="ui-button" type="button" onClick={() => {
+                setFilters(emptyFilters);
+                setApplied(emptyFilters);
+                setValidation("");
+                list.onChange(1);
+              }}>Xóa bộ lọc</button>
+            ) : null}
           </div>
         </form>
-      </section>
 
-      <section className="history-card">
-        <h2>Danh sách phương tiện đã nhận diện</h2>
+        {(validation || records.error) && <div className="module-body"><Feedback>{validation || records.error}</Feedback></div>}
+        <div aria-busy={records.loading}>
+          {records.loading && !records.data ? (
+            <Loading>Đang tải lịch sử nhận diện</Loading>
+          ) : !records.error && !list.total ? (
+            <EmptyState icon={HistoryIcon} title="Chưa có kết quả phù hợp" />
+          ) : list.total > 0 && (
+            <>
+              <div className="ui-table-wrap">
+                <table className="ui-table ui-table-responsive">
+                  <thead>
+                    <tr><th scope="col">Ảnh phương tiện</th><th scope="col">Biển số</th><th scope="col">Độ tin cậy YOLO</th><th scope="col">Thời điểm</th><th scope="col">Trạng thái</th></tr>
+                  </thead>
+                  <tbody>
+                    {list.rows.map((record) => {
+                      const direction = directions[record.direction];
+                      const label = displayPlate(record.plate_number);
+                      const review = !record.plate_number || record.plate_number === "UNKNOWN" || (record.confidence != null && record.confidence < 0.5);
 
-        <p>
-          Đang hiển thị {records.length} bản ghi (tối đa 100 bản ghi gần nhất
-          phù hợp bộ lọc).
-        </p>
-
-        {loading && <p>Đang tải lịch sử nhận diện...</p>}
-
-        {error && <p className="history-error">{error}</p>}
-
-        {!loading && !error && records.length === 0 && (
-          <p>Chưa có dữ liệu phù hợp.</p>
-        )}
-
-        {!loading && records.length > 0 && (
-          <div className="history-table-wrap">
-            <table className="history-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Biển số</th>
-                  <th>Độ tin cậy YOLO</th>
-                  <th>Thời gian</th>
-                  <th>Trạng thái</th>
-                  <th>Hình ảnh</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {records.map((record) => (
-                  <tr key={record.id}>
-                    <td>{record.id}</td>
-
-                    <td>
-                      <strong>{record.plate_number}</strong>
-                    </td>
-
-                    <td>{(Number(record.confidence) * 100).toFixed(1)}%</td>
-
-                    <td>{formatDate(record.recognized_at)}</td>
-
-                    <td>
-                      {record.direction === "IN"
-                        ? "Xe vào"
-                        : record.direction === "OUT"
-                          ? "Xe ra"
-                          : "Chưa xác định"}
-                    </td>
-
-                    <td>
-                      <ProtectedImage path={record.image_url} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                      return (
+                        <tr key={record.id}>
+                          <td data-label="Ảnh phương tiện"><ProtectedImage key={record.image_url} path={record.image_url} label={label} /></td>
+                          <td data-label="Biển số"><strong className="ui-mono">{label}</strong></td>
+                          <td data-label="Độ tin cậy YOLO">{formatConfidence(record.confidence)}</td>
+                          <td data-label="Thời điểm"><time dateTime={record.recognized_at ?? undefined}>{formatTimestamp(record.recognized_at)}</time></td>
+                          <td data-label="Trạng thái">
+                            <div className="history-status">
+                              <Badge tone={review ? "amber" : "green"}>{review ? "Cần kiểm tra" : "Đã đọc biển số"}</Badge>
+                              <Badge tone={direction?.tone}>{direction?.label ?? "Chưa rõ hướng"}</Badge>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination {...list} />
+            </>
+          )}
+        </div>
+      </Panel>
     </main>
   );
 }
-
-export default History;
